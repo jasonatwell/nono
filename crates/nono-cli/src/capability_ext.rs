@@ -337,6 +337,13 @@ impl CapabilitySetExt for CapabilitySet {
             caps.add_localhost_port(*port);
         }
 
+        // Unix socket paths from profile (macOS Seatbelt only; no-op on Linux)
+        for path_template in &profile.network.allow_unix_socket {
+            let path = expand_vars(path_template, workdir)?;
+            let resolved = path.canonicalize().unwrap_or_else(|_| path.clone());
+            caps.add_unix_socket_path(path, resolved);
+        }
+
         // Apply allowed commands from profile
         for cmd in &profile.security.allowed_commands {
             caps.add_allowed_command(cmd.as_str());

@@ -347,6 +347,12 @@ fn generate_profile(caps: &CapabilitySet) -> Result<String> {
     }
     profile.push_str("(allow mach-per-user-lookup)\n");
     profile.push_str("(allow mach-task-name)\n");
+    // Allow Mach service registration in the process's own bootstrap namespace.
+    // Required by programs like Chrome whose Crashpad crash reporter registers
+    // Mach services via bootstrap_check_in() during early startup.
+    // This is low risk: it only lets the process advertise services in its own
+    // bootstrap subset, not access privileged host/task ports (blocked by mach-priv*).
+    profile.push_str("(allow mach-register)\n");
     profile.push_str("(deny mach-priv*)\n");
 
     // IPC: always allow POSIX shared memory operations
@@ -554,6 +560,53 @@ fn generate_profile(caps: &CapabilitySet) -> Result<String> {
                      filtering or ProxyOnly mode instead."
                 .to_string(),
         });
+    }
+
+    // Unix socket allow rules: emit (allow network-outbound (path "..."))
+    // for each explicitly granted socket path. On macOS, Seatbelt classifies
+    // connect(2) on Unix domain sockets as network-outbound, not as a file
+    // operation — file-level allows have no effect on socket connections.
+    //
+    // These rules are placed AFTER the network section so they override any
+    // (deny network-outbound (path "...")) emitted by deny.access groups in
+    // the platform_rules section. In Seatbelt, for equal-specificity rules,
+    // last-match wins; (path "...") vs (path "...") is equal specificity.
+    //
+    // In Blocked and ProxyOnly modes, (deny network*) blocks all network
+    // including AF_UNIX socket creation. We must also allow system-socket
+    // for AF_UNIX so the socket(2) call itself succeeds before connect(2).
+    let unix_socket_paths = caps.unix_socket_paths();
+    if !unix_socket_paths.is_empty() {
+        if matches!(
+            caps.network_mode(),
+            NetworkMode::Blocked | NetworkMode::ProxyOnly { .. }
+        ) {
+            profile.push_str(
+                "(allow system-socket (socket-domain AF_UNIX) (socket-type SOCK_STREAM))\n",
+            );
+        }
+        for (original, resolved) in unix_socket_paths {
+            let resolved_str = resolved.to_str().ok_or_else(|| {
+                NonoError::SandboxInit(format!(
+                    "Unix socket path contains non-UTF-8 bytes: {}",
+                    resolved.display()
+                ))
+            })?;
+            let escaped = escape_path(resolved_str)?;
+            profile.push_str(&format!(
+                "(allow network-outbound (path \"{}\"))\n",
+                escaped
+            ));
+            if *original != *resolved {
+                if let Some(original_str) = original.to_str() {
+                    let escaped_orig = escape_path(original_str)?;
+                    profile.push_str(&format!(
+                        "(allow network-outbound (path \"{}\"))\n",
+                        escaped_orig
+                    ));
+                }
+            }
+        }
     }
 
     Ok(profile)

@@ -570,6 +570,7 @@ fn cmd_show(args: PolicyShowArgs) -> Result<()> {
         || !net.credentials.is_empty()
         || !net.open_port.is_empty()
         || !net.listen_port.is_empty()
+        || !net.allow_unix_socket.is_empty()
         || net.upstream_proxy.is_some()
         || !net.upstream_bypass.is_empty();
 
@@ -614,6 +615,13 @@ fn cmd_show(args: PolicyShowArgs) -> Result<()> {
                 "    {}: {}",
                 theme::fg("listen_port", t.subtext),
                 ports.join(", ")
+            );
+        }
+        if !net.allow_unix_socket.is_empty() {
+            println!(
+                "    {}: {}",
+                theme::fg("allow_unix_socket", t.subtext),
+                net.allow_unix_socket.join(", ")
             );
         }
         if let Some(ref ep) = net.upstream_proxy {
@@ -755,6 +763,7 @@ fn profile_to_json(
         "credentials": profile.network.credentials,
         "open_port": profile.network.open_port,
         "listen_port": profile.network.listen_port,
+        "allow_unix_socket": profile.network.allow_unix_socket,
         "upstream_proxy": profile.network.upstream_proxy,
         "upstream_bypass": profile.network.upstream_bypass,
     });
@@ -1005,6 +1014,11 @@ fn cmd_diff(args: PolicyDiffArgs) -> Result<()> {
             "credentials",
             &p1.network.credentials,
             &p2.network.credentials,
+        ),
+        (
+            "allow_unix_socket",
+            &p1.network.allow_unix_socket,
+            &p2.network.allow_unix_socket,
         ),
         (
             "upstream_bypass",
@@ -1502,6 +1516,10 @@ fn diff_to_json(name1: &str, name2: &str, p1: &Profile, p2: &Profile) -> serde_j
                 "profile2": p2.network.upstream_proxy,
                 "changed": p1.network.upstream_proxy != p2.network.upstream_proxy,
             },
+            "allow_unix_socket": diff_vec(
+                &p1.network.allow_unix_socket,
+                &p2.network.allow_unix_socket,
+            ),
             "upstream_bypass": diff_vec(
                 &p1.network.upstream_bypass,
                 &p2.network.upstream_bypass,

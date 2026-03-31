@@ -322,6 +322,11 @@
           "items": { "type": "integer" },
           "description": "TCP ports the sandboxed child may listen on."
         },
+        "allow_unix_socket": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Unix socket paths to allow connect(2) on (macOS Seatbelt only). On macOS, connect() on Unix sockets is enforced as network-outbound, not a file operation. Supports $HOME, $WORKDIR, etc. expansion. On Linux (Landlock), this is a no-op."
+        },
         "custom_credentials": {
           "type": "object",
           "additionalProperties": {
