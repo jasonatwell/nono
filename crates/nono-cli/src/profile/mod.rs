@@ -604,6 +604,12 @@ pub struct NetworkConfig {
     /// how to route and inject credentials for that service.
     #[serde(default)]
     pub custom_credentials: HashMap<String, CustomCredentialDef>,
+    /// Unix socket paths to allow connect(2) on (macOS Seatbelt only).
+    /// On macOS, connect() on Unix sockets is enforced as network-outbound,
+    /// not as a file operation. Paths support $HOME, $WORKDIR, etc. expansion.
+    /// On Linux (Landlock), this is a no-op.
+    #[serde(default)]
+    pub allow_unix_socket: Vec<String>,
     /// Upstream proxy address (host:port) for enterprise proxy passthrough.
     /// Canonical profile key: `upstream_proxy` (legacy `external_proxy`
     /// accepted).
@@ -1297,6 +1303,10 @@ fn merge_profiles(base: Profile, child: Profile) -> Profile {
                 merged.extend(child.network.custom_credentials);
                 merged
             },
+            allow_unix_socket: dedup_append(
+                &base.network.allow_unix_socket,
+                &child.network.allow_unix_socket,
+            ),
             // Child overrides base upstream proxy; if child has None, inherit base
             upstream_proxy: child.network.upstream_proxy.or(base.network.upstream_proxy),
             upstream_bypass: dedup_append(
@@ -2376,6 +2386,7 @@ mod tests {
                 listen_port: vec![4000],
                 credentials: vec!["base_cred".to_string()],
                 custom_credentials: HashMap::new(),
+                allow_unix_socket: Vec::new(),
                 upstream_proxy: None,
                 upstream_bypass: Vec::new(),
             },
@@ -2444,6 +2455,7 @@ mod tests {
                 listen_port: vec![4000, 6000],
                 credentials: vec![],
                 custom_credentials: HashMap::new(),
+                allow_unix_socket: Vec::new(),
                 upstream_proxy: None,
                 upstream_bypass: Vec::new(),
             },

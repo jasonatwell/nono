@@ -521,6 +521,16 @@ pub struct CapabilitySet {
     /// by destination IP. Use with `--block-net` or proxy mode to ensure
     /// only localhost is reachable.
     localhost_ports: Vec<u16>,
+    /// Unix domain socket paths allowed for connect(2).
+    ///
+    /// On macOS, Seatbelt classifies connect(2) on Unix sockets as
+    /// `network-outbound`, not a file operation. File-level allows have
+    /// no effect on socket connections. Each entry is (original, resolved)
+    /// to cover both symlink and canonical forms.
+    ///
+    /// On Linux (Landlock), this is a no-op — Landlock does not control
+    /// Unix socket connections.
+    unix_socket_paths: Vec<(PathBuf, PathBuf)>,
     /// Commands explicitly allowed (overrides blocklists - for CLI use)
     allowed_commands: Vec<String>,
     /// Additional commands to block (extends blocklists - for CLI use)
@@ -800,6 +810,14 @@ impl CapabilitySet {
         self.localhost_ports.push(port);
     }
 
+    /// Add a Unix socket path allowed for connect(2) (mutable).
+    ///
+    /// On macOS, generates `(allow network-outbound (path "..."))` rules.
+    /// On Linux, this is a no-op (Landlock does not control Unix socket connections).
+    pub fn add_unix_socket_path(&mut self, original: PathBuf, resolved: PathBuf) {
+        self.unix_socket_paths.push((original, resolved));
+    }
+
     /// Set sandbox extensions state
     pub fn set_extensions_enabled(&mut self, enabled: bool) {
         self.extensions_enabled = enabled;
@@ -901,6 +919,14 @@ impl CapabilitySet {
     #[must_use]
     pub fn localhost_ports(&self) -> &[u16] {
         &self.localhost_ports
+    }
+
+    /// Get Unix socket paths allowed for connect(2).
+    ///
+    /// Each entry is `(original, resolved)` to cover both symlink and canonical forms.
+    #[must_use]
+    pub fn unix_socket_paths(&self) -> &[(PathBuf, PathBuf)] {
+        &self.unix_socket_paths
     }
 
     /// Check if sandbox extensions are enabled for runtime capability expansion

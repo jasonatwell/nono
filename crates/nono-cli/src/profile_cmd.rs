@@ -227,6 +227,10 @@ fn build_skeleton(args: &ProfileInitArgs) -> serde_json::Value {
         network.insert("open_port".to_string(), serde_json::Value::Array(vec![]));
         network.insert("listen_port".to_string(), serde_json::Value::Array(vec![]));
         network.insert(
+            "allow_unix_socket".to_string(),
+            serde_json::Value::Array(vec![]),
+        );
+        network.insert(
             "custom_credentials".to_string(),
             serde_json::Value::Object(serde_json::Map::new()),
         );
